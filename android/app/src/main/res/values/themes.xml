@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="HeliumTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">@color/helium_surface</item>
+        <item name="android:colorPrimaryDark">@color/helium_bg</item>
+        <item name="android:colorAccent">@color/helium_accent</item>
+        <item name="android:windowBackground">@color/helium_bg</item>
+        <item name="android:navigationBarColor">@color/helium_bg</item>
+        <item name="android:statusBarColor">@color/helium_bg</item>
+        <item name="android:textColorPrimary">@color/helium_text</item>
+        <item name="android:textColorSecondary">@color/helium_text_dim</item>
+    </style>
+</resources>

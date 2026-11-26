@@ -1,0 +1,77 @@
+name: Build Helium for Android
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Prepare signing key
+        run: |
+          keytool -genkeypair -v \
+            -keystore "$RUNNER_TEMP/helium.jks" \
+            -storepass heliumandroid -keypass heliumandroid \
+            -alias helium -keyalg RSA -keysize 2048 -validity 10950 \
+            -dname "CN=Helium Android, O=Helium, C=US"
+          echo "HELIUM_KEYSTORE=$RUNNER_TEMP/helium.jks" >> "$GITHUB_ENV"
+          echo "HELIUM_KEYSTORE_PASSWORD=heliumandroid" >> "$GITHUB_ENV"
+          echo "HELIUM_KEY_ALIAS=helium" >> "$GITHUB_ENV"
+          echo "HELIUM_KEY_PASSWORD=heliumandroid" >> "$GITHUB_ENV"
+
+      - name: Build release APK
+        env:
+          HELIUM_VERSION_CODE: ${{ github.run_number }}
+          HELIUM_VERSION_NAME: "1.0.${{ github.run_number }}"
+        run: gradle -p android --no-daemon assembleRelease
+
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk \
+             "out/helium-android-1.0.${{ github.run_number }}.apk"
+          ls -l out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: helium-android-apk
+          path: out/*.apk
+          if-no-files-found: error
+
+      - name: Publish to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: android-v1.0.${{ github.run_number }}
+        run: |
+          gh release create "$TAG" out/*.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Helium for Android 1.0.${{ github.run_number }}" \
+            --notes "Android build of Helium (WebView engine). Privacy, fast, and honest web browser.
+
+          - ad/tracker blocking, HTTPS-only, third-party cookie blocking
+          - incognito tabs, bookmarks, history, downloads, find-in-page
+          - no telemetry, no accounts, no background sync
+
+          Note: this is the Android app port, not a Chromium fork build." \
+            --latest

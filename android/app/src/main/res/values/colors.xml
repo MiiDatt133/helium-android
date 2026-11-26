@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="helium_bg">#FFFFFFFF</color>
+    <color name="helium_surface">#FFF2F2F5</color>
+    <color name="helium_surface_alt">#FFE6E6EC</color>
+    <color name="helium_text">#FF141418</color>
+    <color name="helium_text_dim">#FF5F5F6B</color>
+    <color name="helium_accent">#FF1A73E8</color>
+</resources>

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>New Tab</title>
+<style>
+  :root { color-scheme: dark light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 28px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #141418; color: #e8e8ec; padding: 24px;
+  }
+  @media (prefers-color-scheme: light) {
+    body { background: #fbfbfd; color: #17171b; }
+    .search { background:#fff; border-color:#d8d8de; }
+    .chip { background:#fff; border-color:#d8d8de; }
+  }
+  h1 { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; margin: 0; }
+  .tag { font-size: 13px; opacity: .55; margin-top: -18px; letter-spacing: .01em; }
+  form { width: 100%; max-width: 520px; }
+  .search {
+    width: 100%; padding: 15px 18px; font-size: 16px; border-radius: 14px;
+    border: 1px solid #2c2c33; background: #1c1c22; color: inherit; outline: none;
+  }
+  .search:focus { border-color: #6b8afd; }
+  .links { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 520px; }
+  .chip {
+    padding: 10px 16px; border-radius: 999px; font-size: 14px; cursor: pointer;
+    border: 1px solid #2c2c33; background: #1c1c22; color: inherit;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .chip:active { transform: scale(.97); }
+  footer { font-size: 11px; opacity: .4; text-align: center; line-height: 1.6; }
+</style>
+</head>
+<body>
+  <h1>Helium</h1>
+  <p class="tag">Privacy, fast, and honest web browser</p>
+
+  <form id="f">
+    <input id="q" class="search" type="search" autocomplete="off"
+           spellcheck="false" placeholder="Search or type a URL" autofocus>
+  </form>
+
+  <div class="links" id="links"></div>
+
+  <footer>
+    Blocking ads &amp; trackers · HTTPS-only · No telemetry<br>
+    Everything stays on your device.
+  </footer>
+
+<script>
+  var quick = [
+    ['DuckDuckGo', 'https://duckduckgo.com'],
+    ['Wikipedia', 'https://wikipedia.org'],
+    ['GitHub', 'https://github.com'],
+    ['Reddit', 'https://reddit.com'],
+    ['YouTube', 'https://youtube.com'],
+    ['Hacker News', 'https://news.ycombinator.com']
+  ];
+  var box = document.getElementById('links');
+  quick.forEach(function (item) {
+    var b = document.createElement('button');
+    b.className = 'chip';
+    b.type = 'button';
+    b.textContent = item[0];
+    b.addEventListener('click', function () { Helium.open(item[1]); });
+    box.appendChild(b);
+  });
+  document.getElementById('f').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = document.getElementById('q').value.trim();
+    if (v) Helium.submit(v);
+  });
+</script>
+</body>
+</html>

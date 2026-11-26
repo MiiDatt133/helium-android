@@ -1,0 +1,53 @@
+plugins {
+    id 'com.android.application'
+}
+
+def keystorePath = System.getenv('HELIUM_KEYSTORE')
+
+android {
+    namespace 'computer.helium.android'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'computer.helium.android'
+        minSdk 24
+        targetSdk 34
+        versionCode Integer.parseInt(System.getenv('HELIUM_VERSION_CODE') ?: '1')
+        versionName System.getenv('HELIUM_VERSION_NAME') ?: '1.0.0'
+    }
+
+    signingConfigs {
+        release {
+            if (keystorePath) {
+                storeFile file(keystorePath)
+                storePassword System.getenv('HELIUM_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('HELIUM_KEY_ALIAS') ?: 'helium'
+                keyPassword System.getenv('HELIUM_KEY_PASSWORD') ?: System.getenv('HELIUM_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            signingConfig keystorePath ? signingConfigs.release : signingConfigs.debug
+        }
+        debug {
+            applicationIdSuffix '.debug'
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+    }
+}
