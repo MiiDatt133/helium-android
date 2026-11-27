@@ -29,6 +29,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
 import android.widget.ProgressBar;
@@ -56,6 +57,8 @@ public class MainActivity extends Activity implements Tab.Listener {
     private final List<Tab> tabs = new ArrayList<>();
     private int current = -1;
     private String pendingDownloadUrl;
+    private View ntpView;
+    private ImageView lockIcon;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -77,8 +80,21 @@ public class MainActivity extends Activity implements Tab.Listener {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(4), dp(4), dp(4), dp(4));
 
-        bar.addView(iconButton(android.R.drawable.ic_media_previous, v -> goBack()));
-        bar.addView(iconButton(android.R.drawable.ic_media_next, v -> goForward()));
+        bar.addView(iconButton(R.drawable.ic_back, v -> goBack()));
+        bar.addView(iconButton(R.drawable.ic_forward, v -> goForward()));
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.HORIZONTAL);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setBackgroundResource(R.drawable.bg_omnibox);
+        box.setPadding(dp(12), 0, dp(8), 0);
+
+        lockIcon = new ImageView(this);
+        lockIcon.setImageResource(R.drawable.ic_search);
+        lockIcon.setColorFilter(getColor(R.color.helium_text_dim));
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(16), dp(16));
+        ilp.rightMargin = dp(8);
+        box.addView(lockIcon, ilp);
 
         omnibox = new EditText(this);
         omnibox.setSingleLine(true);
@@ -87,26 +103,34 @@ public class MainActivity extends Activity implements Tab.Listener {
         omnibox.setHint(R.string.url_hint);
         omnibox.setTextColor(getColor(R.color.helium_text));
         omnibox.setHintTextColor(getColor(R.color.helium_text_dim));
+        omnibox.setBackground(null);
+        omnibox.setTextSize(15f);
+        omnibox.setPadding(0, dp(8), 0, dp(8));
+        box.addView(omnibox, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
         LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        bar.addView(omnibox, olp);
+        olp.leftMargin = dp(4);
+        olp.rightMargin = dp(4);
+        bar.addView(box, olp);
         omnibox.setOnEditorActionListener((v, actionId, event) -> {
             String text = omnibox.getText().toString();
             navigate(text);
             return true;
         });
 
-        reloadBtn = iconButton(android.R.drawable.ic_popup_sync, v -> {
+        reloadBtn = iconButton(R.drawable.ic_reload, v -> {
             Tab t = currentTab();
             if (t == null) return;
             if (t.isLoading()) t.stop();
             else t.reload();
         });
         bar.addView(reloadBtn);
-        starBtn = iconButton(android.R.drawable.btn_star_big_off, v -> toggleBookmark());
+        starBtn = iconButton(R.drawable.ic_star, v -> toggleBookmark());
         bar.addView(starBtn);
-        bar.addView(iconButton(android.R.drawable.ic_menu_sort_by_size, v -> showTabs()));
-        bar.addView(iconButton(android.R.drawable.ic_menu_more, v -> showMenu()));
+        bar.addView(iconButton(R.drawable.ic_tabs, v -> showTabs()));
+        bar.addView(iconButton(R.drawable.ic_menu, v -> showMenu()));
 
         root.addView(bar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -158,13 +182,118 @@ public class MainActivity extends Activity implements Tab.Listener {
     private ImageButton iconButton(int drawable, View.OnClickListener l) {
         ImageButton b = new ImageButton(this);
         b.setImageResource(drawable);
+        b.setColorFilter(getColor(R.color.helium_text));
         b.setBackgroundColor(Color.TRANSPARENT);
+        b.setMinimumWidth(dp(44));
+        b.setMinimumHeight(dp(44));
+        b.setPadding(dp(10), dp(10), dp(10), dp(10));
         b.setOnClickListener(l);
         return b;
     }
 
     private int dp(int v) {
         return (int) (v * getResources().getDisplayMetrics().density);
+    }
+
+
+
+    private void syncNewTabPage(Tab tab) {
+        if (tab == null || tab != currentTab()) return;
+        boolean home = UrlUtils.isHome(tab.url());
+        if (home && ntpView == null) {
+            ntpView = buildNewTabPage();
+            content.addView(ntpView);
+        } else if (!home && ntpView != null) {
+            content.removeView(ntpView);
+            ntpView = null;
+        }
+    }
+
+    // ---------- new tab page ----------
+
+    private View buildNewTabPage() {
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setGravity(Gravity.CENTER);
+        page.setBackgroundColor(getColor(R.color.helium_bg));
+        page.setPadding(dp(24), dp(24), dp(24), dp(24));
+
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.app_icon);
+        page.addView(logo, new LinearLayout.LayoutParams(dp(72), dp(72)));
+
+        TextView title = new TextView(this);
+        title.setText(R.string.app_name);
+        title.setTextSize(28);
+        title.setTextColor(getColor(R.color.helium_text));
+        title.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tlp.topMargin = dp(12);
+        page.addView(title, tlp);
+
+        TextView tagline = new TextView(this);
+        tagline.setText(R.string.about_summary);
+        tagline.setTextSize(14);
+        tagline.setTextColor(getColor(R.color.helium_text_dim));
+        tagline.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.topMargin = dp(6);
+        page.addView(tagline, slp);
+
+        EditText search = new EditText(this);
+        search.setSingleLine(true);
+        search.setHint(R.string.url_hint);
+        search.setImeOptions(EditorInfo.IME_ACTION_GO);
+        search.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        search.setBackgroundResource(R.drawable.bg_omnibox);
+        search.setPadding(dp(16), dp(12), dp(16), dp(12));
+        search.setTextColor(getColor(R.color.helium_text));
+        search.setHintTextColor(getColor(R.color.helium_text_dim));
+        LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        elp.topMargin = dp(28);
+        page.addView(search, elp);
+        search.setOnEditorActionListener((v, actionId, ev) -> {
+            String q = search.getText().toString().trim();
+            if (q.isEmpty()) return true;
+            Tab t = currentTab();
+            if (t != null) t.load(UrlUtils.normalize(this, q));
+            return true;
+        });
+
+        LinearLayout quick = new LinearLayout(this);
+        quick.setOrientation(LinearLayout.HORIZONTAL);
+        quick.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        qlp.topMargin = dp(20);
+        page.addView(quick, qlp);
+
+        String[][] sites = {
+                {"DuckDuckGo", "https://duckduckgo.com"},
+                {"Wikipedia", "https://wikipedia.org"},
+                {"GitHub", "https://github.com"},
+        };
+        for (String[] site : sites) {
+            TextView chip = new TextView(this);
+            chip.setText(site[0]);
+            chip.setTextSize(13);
+            chip.setTextColor(getColor(R.color.helium_text));
+            chip.setBackgroundResource(R.drawable.bg_chip);
+            chip.setPadding(dp(16), dp(10), dp(16), dp(10));
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            clp.rightMargin = dp(8);
+            chip.setOnClickListener(v -> {
+                Tab t = currentTab();
+                if (t != null) t.load(site[1]);
+            });
+            quick.addView(chip, clp);
+        }
+
+        return page;
     }
 
     // ---------- tabs ----------
@@ -192,7 +321,13 @@ public class MainActivity extends Activity implements Tab.Listener {
         if (w.getParent() != null) ((ViewGroup) w.getParent()).removeView(w);
         content.addView(w, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        ntpView = null;
+        if (UrlUtils.isHome(tab.url())) {
+            ntpView = buildNewTabPage();
+            content.addView(ntpView);
+        }
         omnibox.setText(UrlUtils.pretty(tab.url().isEmpty() ? UrlUtils.HOME : tab.url()));
+        refreshStar(tab);
     }
 
     private void selectTab(int index) {
@@ -542,8 +677,13 @@ public class MainActivity extends Activity implements Tab.Listener {
         if (tab == currentTab()) {
             omnibox.setText(UrlUtils.pretty(url));
             refreshStar(tab);
+            syncNewTabPage(tab);
+            if (lockIcon != null) {
+                lockIcon.setImageResource(url.startsWith("https://")
+                        ? R.drawable.ic_lock : R.drawable.ic_search);
+            }
             if (reloadBtn != null) reloadBtn.setImageResource(
-                    android.R.drawable.ic_popup_sync);
+                    R.drawable.ic_reload);
             renderTabStrip();
         }
     }
@@ -563,8 +703,8 @@ public class MainActivity extends Activity implements Tab.Listener {
     private void refreshStar(Tab tab) {
         if (starBtn == null || tab == null) return;
         boolean on = !tab.url().isEmpty() && Db.get(this).isBookmarked(tab.url());
-        starBtn.setImageResource(on ? android.R.drawable.btn_star_big_on
-                : android.R.drawable.btn_star_big_off);
+        starBtn.setImageResource(on ? R.drawable.ic_star_filled
+                : R.drawable.ic_star);
     }
 
     @Override

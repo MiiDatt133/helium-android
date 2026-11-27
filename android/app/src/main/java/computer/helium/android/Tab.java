@@ -72,8 +72,6 @@ public class Tab {
                 ctx.getTheme());
         view.setBackgroundColor(bg);
 
-        view.addJavascriptInterface(new Bridge(), "Helium");
-
         view.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
@@ -94,9 +92,7 @@ public class Tab {
 
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
-                if (!Prefs.adblock(ctx)) return null;
-                String host = req.getUrl().getHost();
-                if (host != null && AdBlocker.shouldBlock(host)) {
+                if (AdBlocker.isBlocked(ctx, req.getUrl().toString())) {
                     return new WebResourceResponse("text/plain", "utf-8",
                             new ByteArrayInputStream(new byte[0]));
                 }
@@ -152,7 +148,7 @@ public class Tab {
     public void load(String u) {
         if (UrlUtils.isHome(u)) {
             url = UrlUtils.HOME;
-            view.loadUrl("file:///android_asset/newtab.html");
+            view.loadUrl("about:blank");
             if (listener != null) listener.onUrl(this, url);
             return;
         }
@@ -214,25 +210,5 @@ public class Tab {
         view.loadUrl("about:blank");
         view.removeAllViews();
         view.destroy();
-    }
-
-    /** JS bridge used by the bundled new-tab page. Only reachable on file:// NTP. */
-    public class Bridge {
-        private boolean trusted() {
-            String u = view.getUrl();
-            return u != null && u.startsWith("file:///android_asset/newtab.html");
-        }
-
-        @android.webkit.JavascriptInterface
-        public void open(String url) {
-            if (!trusted()) return;
-            view.post(() -> load(UrlUtils.normalize(ctx, url)));
-        }
-
-        @android.webkit.JavascriptInterface
-        public void submit(String text) {
-            if (!trusted()) return;
-            view.post(() -> load(UrlUtils.normalize(ctx, text)));
-        }
     }
 }

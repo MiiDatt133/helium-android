@@ -46,11 +46,13 @@ jobs:
           HELIUM_VERSION_NAME: "1.0.${{ github.run_number }}"
         run: gradle -p android --no-daemon assembleRelease
 
-      - name: Collect APK
+      - name: Collect APKs
         run: |
           mkdir -p out
-          cp android/app/build/outputs/apk/release/app-release.apk \
-             "out/helium-android-1.0.${{ github.run_number }}.apk"
+          for f in android/app/build/outputs/apk/release/*.apk; do
+            base=$(basename "$f" .apk)
+            cp "$f" "out/helium-$base-1.0.${{ github.run_number }}.apk"
+          done
           ls -l out
 
       - uses: actions/upload-artifact@v4
