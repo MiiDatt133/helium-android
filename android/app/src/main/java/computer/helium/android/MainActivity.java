@@ -219,7 +219,7 @@ public class MainActivity extends Activity implements Tab.Listener {
         page.setPadding(dp(24), dp(24), dp(24), dp(24));
 
         ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.app_icon);
+        logo.setImageResource(R.mipmap.ic_launcher);
         page.addView(logo, new LinearLayout.LayoutParams(dp(72), dp(72)));
 
         TextView title = new TextView(this);
