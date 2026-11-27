@@ -109,7 +109,9 @@ public final class AdBlocker {
     private static boolean hostBlocked(String host) {
         String h = host;
         while (true) {
-            if (HOSTS.contains(h)) return true;
+            // A bare TLD ("com", "top", "icu") in the list would block the whole
+            // internet, so only match entries that contain a dot.
+            if (h.indexOf('.') > 0 && HOSTS.contains(h)) return true;
             int idx = h.indexOf('.');
             if (idx < 0 || idx >= h.length() - 1) return false;
             h = h.substring(idx + 1);

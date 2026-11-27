@@ -129,7 +129,10 @@ public class Tab {
     }
 
     private String userAgent() {
-        String ua = WebSettings.getDefaultUserAgent(ctx);
+        // WebView's default UA carries "; wv)" which several sites (GitHub among
+        // them) treat as a bot/embedded browser and refuse to serve. Strip it so
+        // pages see a normal Chrome on Android.
+        String ua = WebSettings.getDefaultUserAgent(ctx).replace("; wv)", ")");
         if (!Prefs.desktop(ctx)) return ua;
         return "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko)"
                 + " Chrome/126.0.0.0 Safari/537.36";

@@ -58,6 +58,7 @@ public class MainActivity extends Activity implements Tab.Listener {
     private int current = -1;
     private String pendingDownloadUrl;
     private View ntpView;
+    private LinearLayout bottomNav;
     private ImageView lockIcon;
 
     @Override
@@ -79,9 +80,6 @@ public class MainActivity extends Activity implements Tab.Listener {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(4), dp(4), dp(4), dp(4));
-
-        bar.addView(iconButton(R.drawable.ic_back, v -> goBack()));
-        bar.addView(iconButton(R.drawable.ic_forward, v -> goForward()));
 
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.HORIZONTAL);
@@ -111,8 +109,9 @@ public class MainActivity extends Activity implements Tab.Listener {
 
         LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        olp.leftMargin = dp(4);
-        olp.rightMargin = dp(4);
+        olp.leftMargin = dp(2);
+        olp.rightMargin = dp(2);
+        olp.weight = 1f;
         bar.addView(box, olp);
         omnibox.setOnEditorActionListener((v, actionId, event) -> {
             String text = omnibox.getText().toString();
@@ -126,7 +125,6 @@ public class MainActivity extends Activity implements Tab.Listener {
             if (t.isLoading()) t.stop();
             else t.reload();
         });
-        bar.addView(reloadBtn);
         starBtn = iconButton(R.drawable.ic_star, v -> toggleBookmark());
         bar.addView(starBtn);
         bar.addView(iconButton(R.drawable.ic_tabs, v -> showTabs()));
@@ -134,6 +132,7 @@ public class MainActivity extends Activity implements Tab.Listener {
 
         root.addView(bar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
 
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100);
@@ -176,6 +175,26 @@ public class MainActivity extends Activity implements Tab.Listener {
         root.addView(content, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
+        LinearLayout nav = new LinearLayout(this);
+        nav.setOrientation(LinearLayout.HORIZONTAL);
+        nav.setGravity(Gravity.CENTER_VERTICAL);
+        nav.setBackgroundColor(getColor(R.color.helium_surface));
+        nav.setPadding(dp(4), dp(2), dp(4), dp(2));
+
+        nav.addView(iconButton(R.drawable.ic_back, v -> goBack()));
+        nav.addView(iconButton(R.drawable.ic_forward, v -> goForward()));
+        nav.addView(reloadBtn);
+
+        View spacer = new View(this);
+        nav.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+
+        nav.addView(iconButton(R.drawable.ic_tabs, v -> showTabs()));
+        nav.addView(iconButton(R.drawable.ic_close, v -> closeTab(current)));
+
+        root.addView(nav, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        bottomNav = nav;
+
         return root;
     }
 
@@ -184,9 +203,8 @@ public class MainActivity extends Activity implements Tab.Listener {
         b.setImageResource(drawable);
         b.setColorFilter(getColor(R.color.helium_text));
         b.setBackgroundColor(Color.TRANSPARENT);
-        b.setMinimumWidth(dp(44));
-        b.setMinimumHeight(dp(44));
-        b.setPadding(dp(10), dp(10), dp(10), dp(10));
+        b.setPadding(dp(8), dp(8), dp(8), dp(8));
+        b.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(40)));
         b.setOnClickListener(l);
         return b;
     }
