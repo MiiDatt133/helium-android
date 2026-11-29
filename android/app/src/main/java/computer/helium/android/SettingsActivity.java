@@ -38,6 +38,32 @@ public class SettingsActivity extends Activity {
         addSwitch(root, R.string.images_title, R.string.images_summary, Prefs.IMAGES, true);
         addSwitch(root, R.string.dnt_title, R.string.dnt_summary, Prefs.DO_NOT_TRACK, true);
 
+        TextView seTitle = new TextView(this);
+        seTitle.setText(R.string.search_engine_title);
+        seTitle.setTextSize(16);
+        seTitle.setPadding(0, dp(16), 0, dp(4));
+        seTitle.setTextColor(getColor(R.color.helium_text));
+        root.addView(seTitle);
+
+        TextView seValue = new TextView(this);
+        seValue.setText(engineLabel(Prefs.str(this, "search_engine", "duckduckgo")));
+        seValue.setTextSize(13);
+        seValue.setTextColor(getColor(R.color.helium_text_dim));
+        seValue.setPadding(0, 0, 0, dp(8));
+        root.addView(seValue);
+
+        seValue.setOnClickListener(v -> {
+            String[] ids = {"duckduckgo", "google", "startpage", "brave"};
+            String[] names = {"DuckDuckGo", "Google", "Startpage", "Brave Search"};
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle(R.string.search_engine_title)
+                    .setItems(names, (d, which) -> {
+                        Prefs.setStr(this, "search_engine", ids[which]);
+                        seValue.setText(names[which]);
+                    })
+                    .show();
+        });
+
         TextView about = new TextView(this);
         about.setText(R.string.about_summary);
         about.setTextColor(getColor(R.color.helium_text_dim));
@@ -75,6 +101,17 @@ public class SettingsActivity extends Activity {
 
         parent.addView(box);
     }
+
+
+    private static String engineLabel(String id) {
+        switch (id) {
+            case "google": return "Google";
+            case "startpage": return "Startpage";
+            case "brave": return "Brave Search";
+            default: return "DuckDuckGo";
+        }
+    }
+
 
     private int dp(int v) {
         return (int) (v * getResources().getDisplayMetrics().density);

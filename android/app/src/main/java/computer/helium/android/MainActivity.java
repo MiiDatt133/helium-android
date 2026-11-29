@@ -10,6 +10,9 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.webkit.WebChromeClient;
+import android.view.WindowManager;
+import android.content.pm.ActivityInfo;
 import android.os.Environment;
 import android.text.InputType;
 import android.view.Gravity;
@@ -636,6 +639,40 @@ public class MainActivity extends Activity implements Tab.Listener {
 
     private void toast(String s) {
         Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+    }
+
+
+    // ---------- fullscreen video ----------
+
+    private View fullscreenView;
+    private WebChromeClient.CustomViewCallback fullscreenCallback;
+
+    @Override
+    public void onFullscreen(Tab tab, View view, WebChromeClient.CustomViewCallback callback) {
+        if (fullscreenView != null) return;
+        fullscreenView = view;
+        fullscreenCallback = callback;
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        FrameLayout decor = (FrameLayout) getWindow().getDecorView();
+        decor.addView(fullscreenView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.setVisibility(View.GONE);
+    }
+
+    @Override
+    public void onExitFullscreen(Tab tab) {
+        if (fullscreenView == null) return;
+        FrameLayout decor = (FrameLayout) getWindow().getDecorView();
+        decor.removeView(fullscreenView);
+        fullscreenView = null;
+        root.setVisibility(View.VISIBLE);
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        if (fullscreenCallback != null) {
+            fullscreenCallback.onCustomViewHidden();
+            fullscreenCallback = null;
+        }
     }
 
     // ---------- downloads ----------

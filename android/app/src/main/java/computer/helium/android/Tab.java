@@ -3,6 +3,7 @@ package computer.helium.android;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.webkit.CookieManager;
+import android.view.View;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -21,6 +22,10 @@ public class Tab {
         void onUrl(Tab tab, String url);
 
         void onProgress(Tab tab, int progress);
+
+        void onFullscreen(Tab tab, View view, WebChromeClient.CustomViewCallback callback);
+
+        void onExitFullscreen(Tab tab);
 
         void onFinished(Tab tab, String url);
 
@@ -54,7 +59,7 @@ public class Tab {
         s.setSupportZoom(true);
         s.setBuiltInZoomControls(true);
         s.setDisplayZoomControls(false);
-        s.setMediaPlaybackRequiresUserGesture(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setGeolocationEnabled(false);
         s.setSaveFormData(!incognito);
@@ -125,18 +130,35 @@ public class Tab {
                 title = t == null ? "" : t;
                 if (listener != null) listener.onTitle(Tab.this, title);
             }
+
+            @Override
+            public void onShowCustomView(View v, CustomViewCallback cb) {
+                if (listener != null) listener.onFullscreen(Tab.this, v, cb);
+            }
+
+            @Override
+            public void onHideCustomView() {
+                if (listener != null) listener.onExitFullscreen(Tab.this);
+            }
         });
     }
 
     private String userAgent() {
-        // WebView's default UA carries "; wv)" which several sites (GitHub among
-        // them) treat as a bot/embedded browser and refuse to serve. Strip it so
-        // pages see a normal Chrome on Android.
-        String ua = WebSettings.getDefaultUserAgent(ctx).replace("; wv)", ")");
-        if (!Prefs.desktop(ctx)) return ua;
-        return "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko)"
-                + " Chrome/126.0.0.0 Safari/537.36";
+        if (Prefs.desktop(ctx)) {
+            return "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko)"
+                    + " Chrome/126.0.0.0 Safari/537.36";
+        }
+        // WebView's stock UA carries "Version/4.0" and "; wv)", which GitHub and
+        // other sites classify as a bot / embedded browser. Emit a plain Chrome
+        // on Android UA built from the real Chrome major version of the engine.
+        String stock = WebSettings.getDefaultUserAgent(ctx);
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("Chrome/(\\d+)").matcher(stock);
+        String major = m.find() ? m.group(1) : "126";
+        return "Mozilla/5.0 (Linux; Android 13; K) AppleWebKit/537.36 (KHTML, like Gecko)"
+                + " Chrome/" + major + ".0.0.0 Mobile Safari/537.36";
     }
+
 
     /** Re-apply settings changed in the settings screen. */
     public void applyPrefs() {
