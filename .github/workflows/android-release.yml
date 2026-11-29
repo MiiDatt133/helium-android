@@ -29,16 +29,21 @@ jobs:
           gradle-version: '8.7'
 
       - name: Prepare signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.HELIUM_KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.HELIUM_KEYSTORE_PASSWORD }}
         run: |
-          keytool -genkeypair -v \
-            -keystore "$RUNNER_TEMP/helium.jks" \
-            -storepass heliumandroid -keypass heliumandroid \
-            -alias helium -keyalg RSA -keysize 2048 -validity 10950 \
-            -dname "CN=Helium Android, O=Helium, C=US"
+          # Use the fixed, checked-in signing key so every release keeps the same
+          # signature and Android can update in place instead of forcing an uninstall.
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::HELIUM_KEYSTORE_B64 secret is not set - refusing to build with a throwaway key"
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/helium.jks"
           echo "HELIUM_KEYSTORE=$RUNNER_TEMP/helium.jks" >> "$GITHUB_ENV"
-          echo "HELIUM_KEYSTORE_PASSWORD=heliumandroid" >> "$GITHUB_ENV"
+          echo "HELIUM_KEYSTORE_PASSWORD=$KEYSTORE_PASS" >> "$GITHUB_ENV"
           echo "HELIUM_KEY_ALIAS=helium" >> "$GITHUB_ENV"
-          echo "HELIUM_KEY_PASSWORD=heliumandroid" >> "$GITHUB_ENV"
+          echo "HELIUM_KEY_PASSWORD=$KEYSTORE_PASS" >> "$GITHUB_ENV"
 
       - name: Build release APK
         env:
