@@ -62,13 +62,15 @@ public class MainActivity extends Activity implements Tab.Listener {
     private String pendingDownloadUrl;
     private View ntpView;
     private LinearLayout bottomNav;
+    private ImageButton menuBtn;
     private ImageView lockIcon;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(buildUi());
-        newTab(false, UrlUtils.HOME);
+        restoreSession();
+        if (tabs.isEmpty()) newTab(false, UrlUtils.HOME);
         openFromIntent(getIntent());
     }
 
@@ -82,7 +84,7 @@ public class MainActivity extends Activity implements Tab.Listener {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(4), dp(4), dp(4), dp(4));
+        bar.setPadding(dp(8), dp(6), dp(8), dp(6));
 
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.HORIZONTAL);
@@ -131,7 +133,8 @@ public class MainActivity extends Activity implements Tab.Listener {
         starBtn = iconButton(R.drawable.ic_star, v -> toggleBookmark());
         bar.addView(starBtn);
         bar.addView(iconButton(R.drawable.ic_tabs, v -> showTabs()));
-        bar.addView(iconButton(R.drawable.ic_menu, v -> showMenu()));
+        menuBtn = iconButton(R.drawable.ic_menu, v -> showMenu());
+        bar.addView(menuBtn);
 
         root.addView(bar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -182,7 +185,7 @@ public class MainActivity extends Activity implements Tab.Listener {
         nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setGravity(Gravity.CENTER_VERTICAL);
         nav.setBackgroundColor(getColor(R.color.helium_surface));
-        nav.setPadding(dp(4), dp(2), dp(4), dp(2));
+        nav.setPadding(dp(8), dp(4), dp(8), dp(6));
 
         nav.addView(iconButton(R.drawable.ic_back, v -> goBack()));
         nav.addView(iconButton(R.drawable.ic_forward, v -> goForward()));
@@ -303,6 +306,10 @@ public class MainActivity extends Activity implements Tab.Listener {
             chip.setTextSize(13);
             chip.setTextColor(getColor(R.color.helium_text));
             chip.setBackgroundResource(R.drawable.bg_chip);
+            LinearLayout.LayoutParams chipLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            chipLp.rightMargin = dp(6);
+            chip.setLayoutParams(chipLp);
             chip.setPadding(dp(16), dp(10), dp(16), dp(10));
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -327,6 +334,7 @@ public class MainActivity extends Activity implements Tab.Listener {
     private void newTab(boolean incognito, String url) {
         Tab tab = new Tab(this, incognito);
         tab.setListener(this);
+        setupDownloads(tab);
         tabs.add(tab);
         current = tabs.size() - 1;
         tab.load(url);
@@ -458,38 +466,38 @@ public class MainActivity extends Activity implements Tab.Listener {
     // ---------- menu ----------
 
     private void showMenu() {
-        PopupMenu menu = new PopupMenu(this, findViewById(android.R.id.content));
-        Menu m = menu.getMenu();
-        m.add(0, 1, 0, R.string.new_tab);
-        m.add(0, 2, 1, R.string.new_incognito_tab);
-        m.add(0, 3, 2, R.string.add_bookmark);
-        m.add(0, 4, 3, R.string.bookmarks);
-        m.add(0, 5, 4, R.string.history);
-        m.add(0, 6, 5, R.string.downloads);
-        m.add(0, 7, 6, R.string.find_in_page);
-        m.add(0, 8, 7, R.string.share);
-        m.add(0, 9, 8, R.string.copy_link);
-        m.add(0, 10, 9, R.string.desktop_site);
-        m.add(0, 11, 10, R.string.settings);
-        m.add(0, 12, 11, R.string.clear_data);
-        menu.setOnMenuItemClickListener(item -> {
-            switch (item.getItemId()) {
-                case 1: newTab(false, UrlUtils.HOME); return true;
-                case 2: newTab(true, UrlUtils.HOME); return true;
-                case 3: toggleBookmark(); return true;
-                case 4: showBookmarks(); return true;
-                case 5: showHistory(); return true;
-                case 6: showDownloads(); return true;
-                case 7: openFind(); return true;
-                case 8: sharePage(); return true;
-                case 9: copyLink(); return true;
-                case 10: toggleDesktop(); return true;
-                case 11: startActivity(new Intent(this, SettingsActivity.class)); return true;
-                case 12: confirmClearData(); return true;
-                default: return false;
-            }
-        });
-        menu.show();
+        String[] items = {
+                getString(R.string.new_tab),
+                getString(R.string.new_incognito_tab),
+                getString(R.string.add_bookmark),
+                getString(R.string.bookmarks),
+                getString(R.string.history),
+                getString(R.string.downloads),
+                getString(R.string.find_in_page),
+                getString(R.string.share),
+                getString(R.string.copy_link),
+                getString(R.string.desktop_site),
+                getString(R.string.settings),
+                getString(R.string.clear_data),
+        };
+        new AlertDialog.Builder(this)
+                .setItems(items, (d, which) -> {
+                    switch (which) {
+                        case 0: newTab(false, UrlUtils.HOME); break;
+                        case 1: newTab(true, UrlUtils.HOME); break;
+                        case 2: toggleBookmark(); break;
+                        case 3: showBookmarks(); break;
+                        case 4: showHistory(); break;
+                        case 5: showDownloads(); break;
+                        case 6: openFind(); break;
+                        case 7: sharePage(); break;
+                        case 8: copyLink(); break;
+                        case 9: toggleDesktop(); break;
+                        case 10: startActivity(new Intent(this, SettingsActivity.class)); break;
+                        case 11: confirmClearData(); break;
+                    }
+                })
+                .show();
     }
 
     private void toggleBookmark() {
@@ -675,6 +683,27 @@ public class MainActivity extends Activity implements Tab.Listener {
         }
     }
 
+
+    // ---------- session persistence (normal tabs only) ----------
+
+    private void saveSession() {
+        StringBuilder sb = new StringBuilder();
+        for (Tab t : tabs) {
+            if (t.incognito() || UrlUtils.isHome(t.url())) continue;
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(t.url());
+        }
+        Prefs.setStr(this, "session", sb.toString());
+    }
+
+    private void restoreSession() {
+        String saved = Prefs.str(this, "session", "");
+        if (saved.isEmpty()) return;
+        for (String u : saved.split("\n")) {
+            if (!u.trim().isEmpty()) newTab(false, u.trim());
+        }
+    }
+
     // ---------- downloads ----------
 
     private void setupDownloads(Tab tab) {
@@ -688,25 +717,34 @@ public class MainActivity extends Activity implements Tab.Listener {
     }
 
     private void startDownload(String url, String userAgent, String disposition, String mime) {
-        if (Build.VERSION.SDK_INT < 29
-                && checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                != PackageManager.PERMISSION_GRANTED) {
-            pendingDownloadUrl = url;
-            requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE},
-                    REQ_WRITE);
+        if (url != null && (url.startsWith("blob:") || url.startsWith("data:"))) {
+            toast("This download needs a page-side save (blob URL)");
             return;
         }
-        String name = URLUtil.guessFileName(url, disposition, mime);
-        DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
-        r.setMimeType(mime);
-        r.addRequestHeader("User-Agent", userAgent);
-        r.setTitle(name);
-        r.setNotificationVisibility(
-                DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-        r.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
-        DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
-        if (dm != null) dm.enqueue(r);
-        toast(getString(R.string.download_started));
+        String name = android.webkit.URLUtil.guessFileName(url, disposition, mime);
+        if (name == null || name.trim().isEmpty()) name = "download";
+        try {
+            DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
+            r.setMimeType(mime != null && !mime.isEmpty() ? mime : "application/octet-stream");
+            if (userAgent != null && !userAgent.isEmpty()) r.addRequestHeader("User-Agent", userAgent);
+            r.setTitle(name);
+            r.setNotificationVisibility(
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            try {
+                r.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
+            } catch (Exception e) {
+                r.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, name);
+            }
+            DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+            if (dm == null) {
+                toast("Download manager unavailable");
+                return;
+            }
+            dm.enqueue(r);
+            toast(getString(R.string.download_started) + ": " + name);
+        } catch (Exception e) {
+            toast("Download failed: " + e.getMessage());
+        }
     }
 
     @Override
@@ -730,6 +768,9 @@ public class MainActivity extends Activity implements Tab.Listener {
     @Override
     public void onUrl(Tab tab, String url) {
         if (tab == currentTab()) {
+            if (!tab.incognito() && !UrlUtils.isHome(url)) {
+                Db.get(this).recordVisit(tab.title(), url);
+            }
             omnibox.setText(UrlUtils.pretty(url));
             refreshStar(tab);
             syncNewTabPage(tab);
@@ -781,6 +822,12 @@ public class MainActivity extends Activity implements Tab.Listener {
         Tab t = currentTab();
         if (t != null && t.canGoBack()) t.goBack();
         else super.onBackPressed();
+    }
+
+    @Override
+    protected void onPause() {
+        saveSession();
+        super.onPause();
     }
 
     @Override
