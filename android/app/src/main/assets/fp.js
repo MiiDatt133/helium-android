@@ -45,6 +45,22 @@
     // forcing a value would make this browser stand out instead of blending in.
   } catch (e) {}
 
+  // ---- timezone: report UTC ----
+  // There is no HTTP header carrying the timezone, so this cannot create a
+  // header/JS mismatch. Pinning it removes a ~9 bit signal; the cost is that
+  // sites display UTC times instead of local ones.
+  try {
+    Date.prototype.getTimezoneOffset = function () { return 0; };
+    if (window.Intl && Intl.DateTimeFormat) {
+      var realResolved = Intl.DateTimeFormat.prototype.resolvedOptions;
+      Intl.DateTimeFormat.prototype.resolvedOptions = function () {
+        var o = realResolved.call(this);
+        try { o.timeZone = 'UTC'; } catch (e) {}
+        return o;
+      };
+    }
+  } catch (e) {}
+
   // ---- canvas: deterministic noise on a COPY, never on the page's pixels ----
   // A stable perturbation keeps the hash constant for this browser while moving
   // it off the stock value that stock WebView reports.
@@ -119,42 +135,100 @@
   } catch (e) {}
 
   // ---- WebGL: report one common Android GPU instead of this device's ----
-  // Only the two UNMASKED_* strings are touched. VERSION/SHADING_LANGUAGE_VERSION
-  // are left real because they describe the API, not the hardware, and lying
-  // about them breaks feature detection and is trivially detectable.
+  // Fingerprinters read the renderer through getExtension('WEBGL_debug_renderer_info')
+  // and then getParameter(ext.UNMASKED_VENDOR_WEBGL). Those constants are handed
+  // out by the extension object (37445/37446), NOT the GL enum 0x1F00 - patching
+  // 0x1F00 alone silently does nothing. Cover both paths and both GL versions.
   try {
     var VENDOR = 'Qualcomm';
     var RENDERER = 'Adreno (TM) 640';
+    var UNMASKED_VENDOR = 37445;
+    var UNMASKED_RENDERER = 37446;
 
     function patchGL(protoObj) {
       if (!protoObj) return;
-      var orig = protoObj.getParameter;
+
+      var origGetParameter = protoObj.getParameter;
       protoObj.getParameter = function (p) {
-        if (p === 0x1F00) return VENDOR;    // UNMASKED_VENDOR_WEBGL
-        if (p === 0x1F01) return RENDERER;  // UNMASKED_RENDERER_WEBGL
-        return orig.call(this, p);
+        if (p === UNMASKED_VENDOR || p === 0x1F00 || p === 0x9245) return VENDOR;
+        if (p === UNMASKED_RENDERER || p === 0x1F01 || p === 0x9246) return RENDERER;
+        return origGetParameter.call(this, p);
+      };
+
+      var origGetExtension = protoObj.getExtension;
+      protoObj.getExtension = function (name) {
+        var ext = origGetExtension.call(this, name);
+        if (ext && typeof name === 'string'
+            && name.toLowerCase() === 'webgl_debug_renderer_info') {
+          // The extension object exposes the enum values as properties, so
+          // rewriting them keeps getParameter and the extension in agreement.
+          try {
+            Object.defineProperty(ext, 'UNMASKED_VENDOR_WEBGL',
+                { value: UNMASKED_VENDOR, configurable: true });
+            Object.defineProperty(ext, 'UNMASKED_RENDERER_WEBGL',
+                { value: UNMASKED_RENDERER, configurable: true });
+          } catch (e) {}
+        }
+        return ext;
       };
     }
     patchGL(window.WebGLRenderingContext && WebGLRenderingContext.prototype);
     patchGL(window.WebGL2RenderingContext && WebGL2RenderingContext.prototype);
   } catch (e) {}
 
-  // ---- audio: tiny fixed detune on the offline graph used for fingerprinting ----
-  // EFF and friends use OfflineAudioContext, so patching AudioContext alone does
-  // nothing. Both are covered here.
+  // ---- audio: fixed offset on the offline graph used for fingerprinting ----
+  // Fingerprint2/EFF build an OfflineAudioContext, then do:
+  //     osc.frequency.value = 10000
+  // The setter that matters lives on AudioParam.prototype, not on the node's
+  // `frequency` property, so patching `frequency` alone changes nothing. Patch
+  // the AudioParam instance returned by createOscillator, which keeps live
+  // AudioContext playback untouched.
   try {
-    function patchAudio(AC) {
+    var FREQ_OFFSET = 0.37;
+
+    function patchOscillator(AC) {
       if (!AC || !AC.prototype || !AC.prototype.createOscillator) return;
       var createOsc = AC.prototype.createOscillator;
       AC.prototype.createOscillator = function () {
         var osc = createOsc.call(this);
-        try { osc.detune.value = 12; } catch (e) {}
+        try {
+          var param = osc.frequency;
+          var proto = Object.getPrototypeOf(param);
+          var d = Object.getOwnPropertyDescriptor(proto, 'value');
+          if (!d || !d.get || !d.set) return osc;
+          Object.defineProperty(param, 'value', {
+            configurable: true,
+            enumerable: d.enumerable,
+            get: function () { return d.get.call(this); },
+            set: function (v) { d.set.call(this, v + FREQ_OFFSET); }
+          });
+          // Some fingerprinters schedule the tone instead of assigning .value.
+          if (param.setValueAtTime) {
+            var realSet = param.setValueAtTime;
+            param.setValueAtTime = function (v, t) {
+              return realSet.call(this, v + FREQ_OFFSET, t);
+            };
+          }
+        } catch (e) {}
         return osc;
       };
     }
-    // Only offline graphs are touched. Patching a live AudioContext would
-    // detune real playback (YouTube, games, WebAudio music), which is audible.
-    patchAudio(window.OfflineAudioContext);
-    patchAudio(window.webkitOfflineAudioContext);
+    patchOscillator(window.OfflineAudioContext);
+    patchOscillator(window.webkitOfflineAudioContext);
+
+    // The rendered sum also depends on the device sample rate (44100 vs 48000),
+    // which on its own separates phones into two piles. Pin it to the dominant
+    // rate so every Helium build produces the same offline rendering.
+    function pinSampleRate(name) {
+      var Real = window[name];
+      if (typeof Real !== 'function') return;
+      function Pinned(channels, length, rate) {
+        return new Real(channels, length, 44100);
+      }
+      Pinned.prototype = Real.prototype;
+      try { window[name] = Pinned; } catch (e) {}
+    }
+    pinSampleRate('OfflineAudioContext');
+    pinSampleRate('webkitOfflineAudioContext');
   } catch (e) {}
 })();

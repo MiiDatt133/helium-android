@@ -67,6 +67,11 @@ public class MainActivity extends Activity implements Tab.Listener {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // WebView derives BOTH the Accept-Language request header and
+        // navigator.language from the process default locale. Pinning it here
+        // keeps the two in agreement, which is what matters: overriding only
+        // one side is the mismatch trackers use to spot a faked browser.
+        java.util.Locale.setDefault(java.util.Locale.US);
         super.onCreate(savedInstanceState);
         setContentView(buildUi());
         restoreSession();
