@@ -49,6 +49,7 @@ public class Tab {
     }
 
     private void configure() {
+        Fingerprint.install(ctx, view);
         WebSettings s = view.getSettings();
         s.setJavaScriptEnabled(Prefs.js(ctx));
         s.setDomStorageEnabled(true);
@@ -155,7 +156,10 @@ public class Tab {
         java.util.regex.Matcher m = java.util.regex.Pattern
                 .compile("Chrome/(\\d+)").matcher(stock);
         String major = m.find() ? m.group(1) : "126";
-        return "Mozilla/5.0 (Linux; Android 13; K) AppleWebKit/537.36 (KHTML, like Gecko)"
+        // Chrome's User-Agent Reduction froze the Android token to "10; K" in
+        // Chrome 110. Reporting the real OS version here made the UA unique
+        // (and leaked the device), so match what every other Chrome sends.
+        return "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko)"
                 + " Chrome/" + major + ".0.0.0 Mobile Safari/537.36";
     }
 

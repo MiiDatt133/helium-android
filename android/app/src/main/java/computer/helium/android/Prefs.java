@@ -44,5 +44,7 @@ public final class Prefs {
     public static boolean js(Context ctx) { return bool(ctx, JS, true); }
     public static boolean images(Context ctx) { return bool(ctx, IMAGES, true); }
     public static boolean doNotTrack(Context ctx) { return bool(ctx, DO_NOT_TRACK, true); }
+    public static final String FP_SHIELD = "fp_shield";
+
     public static boolean desktop(Context ctx) { return bool(ctx, DESKTOP, false); }
 }
