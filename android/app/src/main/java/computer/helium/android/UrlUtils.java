@@ -45,6 +45,11 @@ public final class UrlUtils {
                 return "https://www.startpage.com/sp/search?query=" + encoded;
             case "brave":
                 return "https://search.brave.com/search?q=" + encoded;
+            case "custom": {
+                String tpl = Prefs.str(ctx, "search_custom_url", "");
+                if (tpl.contains("%s")) return tpl.replace("%s", encoded);
+                return "https://duckduckgo.com/?q=" + encoded;
+            }
             default:
                 return "https://duckduckgo.com/?q=" + encoded;
         }
@@ -70,8 +75,10 @@ public final class UrlUtils {
         if (host == null) return url;
         if (host.startsWith("www.")) host = host.substring(4);
         String path = u.getEncodedPath();
-        if (path == null || path.equals("/")) return host;
-        return host + path;
+        if (path == null) path = "";
+        if (path.equals("/")) path = "";
+        String query = u.getEncodedQuery();
+        return host + path + (query == null ? "" : "?" + query);
     }
 
     public static String host(String url) {

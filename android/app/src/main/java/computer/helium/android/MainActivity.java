@@ -156,6 +156,14 @@ public class MainActivity extends Activity implements Tab.Listener {
 
         findBar = new LinearLayout(this);
         findBar.setOrientation(LinearLayout.HORIZONTAL);
+        findBar.setBackgroundResource(R.drawable.bg_findbar);
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        flp.leftMargin = dp(8);
+        flp.rightMargin = dp(8);
+        flp.bottomMargin = dp(6);
+        findBar.setLayoutParams(flp);
+        findBar.setPadding(dp(8), dp(2), dp(4), dp(2));
         findBar.setGravity(Gravity.CENTER_VERTICAL);
         findBar.setVisibility(View.GONE);
         findInput = new EditText(this);
@@ -174,6 +182,17 @@ public class MainActivity extends Activity implements Tab.Listener {
         Button findClose = new Button(this);
         findClose.setText(R.string.find_close);
         findClose.setOnClickListener(v -> closeFind());
+        findInput.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(android.text.Editable e) {
+                Tab t = currentTab();
+                if (t == null) return;
+                String q = e.toString();
+                if (q.isEmpty()) t.web().clearMatches();
+                else t.web().findAllAsync(q);
+            }
+        });
         findBar.addView(findClose);
         root.addView(findBar);
 
@@ -208,7 +227,9 @@ public class MainActivity extends Activity implements Tab.Listener {
         ImageButton b = new ImageButton(this);
         b.setImageResource(drawable);
         b.setColorFilter(getColor(R.color.helium_text));
-        b.setBackgroundColor(Color.TRANSPARENT);
+        android.util.TypedValue tv = new android.util.TypedValue();
+        getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true);
+        b.setBackgroundResource(tv.resourceId);
         b.setPadding(dp(8), dp(8), dp(8), dp(8));
         b.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(40)));
         b.setOnClickListener(l);
@@ -265,6 +286,15 @@ public class MainActivity extends Activity implements Tab.Listener {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         slp.topMargin = dp(6);
         page.addView(tagline, slp);
+
+        TextView wordmark = new TextView(this);
+        wordmark.setText("Helium");
+        wordmark.setTextSize(30);
+        wordmark.setTypeface(null, android.graphics.Typeface.BOLD);
+        wordmark.setTextColor(getColor(R.color.helium_text));
+        wordmark.setGravity(Gravity.CENTER);
+        page.addView(wordmark, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         EditText search = new EditText(this);
         search.setSingleLine(true);

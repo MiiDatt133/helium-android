@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -53,11 +54,16 @@ public class SettingsActivity extends Activity {
         root.addView(seValue);
 
         seValue.setOnClickListener(v -> {
-            String[] ids = {"duckduckgo", "google", "startpage", "brave"};
-            String[] names = {"DuckDuckGo", "Google", "Startpage", "Brave Search"};
+            String[] ids = {"duckduckgo", "google", "startpage", "brave", "custom"};
+            String[] names = {"DuckDuckGo", "Google", "Startpage", "Brave Search",
+                    "Custom… (" + Prefs.str(this, "search_custom_name", "not set") + ")"};
             new android.app.AlertDialog.Builder(this)
                     .setTitle(R.string.search_engine_title)
                     .setItems(names, (d, which) -> {
+                        if ("custom".equals(ids[which])) {
+                            editCustomEngine(seValue);
+                            return;
+                        }
                         Prefs.setStr(this, "search_engine", ids[which]);
                         seValue.setText(names[which]);
                     })
@@ -103,11 +109,48 @@ public class SettingsActivity extends Activity {
     }
 
 
-    private static String engineLabel(String id) {
+    private void editCustomEngine(TextView seValue) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(8), dp(20), dp(0));
+
+        EditText name = new EditText(this);
+        name.setHint("Name (e.g. Searx)");
+        name.setText(Prefs.str(this, "search_custom_name", ""));
+        box.addView(name);
+
+        EditText tpl = new EditText(this);
+        tpl.setHint("URL with %s, e.g. https://searx.be/search?q=%s");
+        tpl.setText(Prefs.str(this, "search_custom_url", ""));
+        box.addView(tpl);
+
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.search_engine_title)
+                .setView(box)
+                .setPositiveButton("Save", (d, w) -> {
+                    String t = tpl.getText().toString().trim();
+                    if (!t.contains("%s")) {
+                        android.widget.Toast.makeText(this, "URL must contain %s",
+                                android.widget.Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    String n = name.getText().toString().trim();
+                    if (n.isEmpty()) n = "Custom";
+                    Prefs.setStr(this, "search_custom_name", n);
+                    Prefs.setStr(this, "search_custom_url", t);
+                    Prefs.setStr(this, "search_engine", "custom");
+                    seValue.setText(n);
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private String engineLabel(String id) {
         switch (id) {
             case "google": return "Google";
             case "startpage": return "Startpage";
             case "brave": return "Brave Search";
+            case "custom": return Prefs.str(this, "search_custom_name", "Custom");
             default: return "DuckDuckGo";
         }
     }
