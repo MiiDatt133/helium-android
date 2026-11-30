@@ -349,7 +349,10 @@ public class MainActivity extends Activity implements Tab.Listener {
         setupDownloads(tab);
         tabs.add(tab);
         current = tabs.size() - 1;
-        tab.load(url);
+        if (url != null) tab.load(url);
+        // A null url means "restored, do not navigate yet". Setting the URL to
+        // HOME here would overwrite the saved address and lose the tab.
+        else if (!tab.hasUrl()) tab.setUrl(UrlUtils.HOME);
         attachCurrent();
         renderTabStrip();
     }
@@ -363,6 +366,7 @@ public class MainActivity extends Activity implements Tab.Listener {
         content.addView(w, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         ntpView = null;
+        if (tab.needsLoad()) tab.load(tab.url());
         if (UrlUtils.isHome(tab.url())) {
             ntpView = buildNewTabPage();
             content.addView(ntpView);
@@ -711,8 +715,15 @@ public class MainActivity extends Activity implements Tab.Listener {
     private void restoreSession() {
         String saved = Prefs.str(this, "session", "");
         if (saved.isEmpty()) return;
-        for (String u : saved.split("\n")) {
-            if (!u.trim().isEmpty()) newTab(false, u.trim());
+        String[] urls = saved.split("\n");
+        // Rebuilding every tab used to create and immediately navigate a WebView
+        // per saved tab, all before the first frame. Only the tab that ends up
+        // in front is loaded now; the rest are loaded when first selected.
+        for (int i = 0; i < urls.length; i++) {
+            String u = urls[i].trim();
+            if (u.isEmpty()) continue;
+            newTab(false, i == urls.length - 1 ? u : null);
+            if (i != urls.length - 1) tabs.get(tabs.size() - 1).setUrl(u);
         }
     }
 

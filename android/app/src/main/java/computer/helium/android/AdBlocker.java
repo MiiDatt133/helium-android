@@ -29,9 +29,20 @@ public final class AdBlocker {
     private static final Set<String> ALLOW = new HashSet<>();
     private static final Map<String, List<String>> PATHS = new HashMap<>();
 
-    private static boolean loaded;
+    private static volatile boolean loaded;
 
     private AdBlocker() {
+    }
+
+    private static volatile boolean initStarted;
+
+    private static void initAsync(Context ctx) {
+        if (initStarted) return;
+        synchronized (AdBlocker.class) {
+            if (initStarted) return;
+            initStarted = true;
+        }
+        new Thread(() -> init(ctx.getApplicationContext()), "adblock-init").start();
     }
 
     public static synchronized void init(Context ctx) {
@@ -85,9 +96,22 @@ public final class AdBlocker {
     }
 
     public static boolean isBlocked(Context ctx, String url) {
+        // Never make a WebView request wait for the background parse: on a cold
+        // start the filter set is still loading and the lock would serialise
+        // every subresource behind ~2.3 MB of parsing.
+        if (!loaded) {
+            initAsync(ctx);
+            return false;
+        }
         if (!Prefs.adblock(ctx) || url == null) return false;
         if (!url.startsWith("http")) return false;
-        init(ctx);
+        // loaded is volatile: reading it here keeps the common path lock-free.
+        // Calling the synchronized init() on every subresource serialised all
+        // WebView network threads on one monitor.
+        if (!loaded) {
+            initAsync(ctx);
+            return false;
+        }
         String host = UrlUtils.host(url).toLowerCase(Locale.US);
         if (host.isEmpty()) return false;
         if (allowed(host)) return false;

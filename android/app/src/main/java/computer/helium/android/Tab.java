@@ -39,6 +39,7 @@ public class Tab {
     private String title = "";
     private String url = "";
     private boolean loading;
+    private boolean needsLoad;
 
     @SuppressLint("SetJavaScriptEnabled")
     public Tab(Context ctx, boolean incognito) {
@@ -174,7 +175,17 @@ public class Tab {
                 !incognito && !Prefs.blockThirdParty(ctx));
     }
 
+    boolean hasUrl() { return url != null && !url.isEmpty(); }
+
+    boolean needsLoad() { return needsLoad; }
+
+    void setUrl(String u) {
+        this.url = u == null ? "" : u;
+        this.needsLoad = true;
+    }
+
     public void load(String u) {
+        needsLoad = false;
         if (UrlUtils.isHome(u)) {
             url = UrlUtils.HOME;
             view.loadUrl("about:blank");
