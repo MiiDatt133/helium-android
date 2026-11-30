@@ -203,7 +203,10 @@ public class Tab {
     }
 
     public void reload() {
-        view.reload();
+        // view.reload() reissues the request without the headers passed to
+        // loadUrl(), which silently dropped the pinned Accept-Language.
+        if (url != null && !url.isEmpty()) load(url);
+        else view.reload();
     }
 
     public void stop() {
