@@ -109,6 +109,14 @@ public class Tab {
             @Override
             public void onPageStarted(WebView v, String u, android.graphics.Bitmap favicon) {
                 loading = true;
+                // Leaving reader view by tapping a link or typing a URL must drop
+                // the flag, otherwise the new page is still treated as reader.
+                if (reader && readerUrl != null && !readerUrl.equals(u)
+                        && !"about:blank".equals(u)) {
+                    reader = false;
+                    readerUrl = null;
+                }
+                injectCosmeticCss();
                 url = u;
                 if (listener != null) listener.onUrl(Tab.this, u);
             }
@@ -184,6 +192,28 @@ public class Tab {
         this.needsLoad = true;
     }
 
+    private void injectCosmeticCss() {
+        if (!Prefs.adblock(ctx)) return;
+        String css = AdBlocker.cosmeticCss(ctx, url);
+        if (css == null) return;
+        // Element hiding has to run as CSS: WebView cannot remove DOM nodes
+        // before the page scripts run, and doing it later makes the layout jump.
+        String js = "(function(){var s=document.createElement('style');"
+                + "s.textContent=" + jsQuote(css) + ";"
+                + "(document.head||document.documentElement).appendChild(s);})();";
+        view.evaluateJavascript(js, null);
+    }
+
+    private static String jsQuote(String v) {
+        StringBuilder sb = new StringBuilder("'");
+        for (int i = 0; i < v.length(); i++) {
+            char c = v.charAt(i);
+            if (c == '\\' || c == '\'') sb.append('\\');
+            sb.append(c);
+        }
+        return sb.append('\'').toString();
+    }
+
     public void load(String u) {
         needsLoad = false;
         if (UrlUtils.isHome(u)) {
@@ -251,6 +281,85 @@ public class Tab {
 
     public void setListener(Listener l) {
         this.listener = l;
+    }
+
+
+    // ---- reader mode ----
+    private String readerUrl;
+    private boolean reader;
+
+    boolean isReader() { return reader; }
+
+    /**
+     * Re-renders the page as plain article text. Extraction runs in the page,
+     * then the result is loaded back through loadDataWithBaseURL so relative
+     * links keep working. The original URL is kept so exit can restore it.
+     */
+    void enterReader() {
+        if (reader || view == null) return;
+        String js = "(function(){"
+            + "var best=null,bestScore=0;"
+            + "var cands=document.querySelectorAll('article,main,[role=main],div,section');"
+            + "for(var i=0;i<cands.length;i++){"
+            + "  var e=cands[i];"
+            + "  var p=e.querySelectorAll('p');"
+            + "  var score=0;"
+            + "  for(var j=0;j<p.length;j++){score+=p[j].innerText.trim().length;}"
+            + "  score=score/(1+e.querySelectorAll('a').length*0.3);"
+            + "  if(score>bestScore){bestScore=score;best=e;}"
+            + "}"
+            + "if(!best||bestScore<200)return '';"
+            + "var h=document.createElement('div');"
+            + "h.setAttribute('style','max-width:38em;margin:0 auto;padding:24px 18px;'"
+            + "+'font:18px/1.65 Georgia,serif;color:#1a1a1a;background:#fdfdfb;');"
+            + "h.innerHTML='<h1 style=\"font-size:1.6em;line-height:1.25;\">'"
+            + "+document.title.replace(/[<>&]/g,'')+'</h1>'+best.innerHTML;"
+            + "return h.outerHTML;"
+            + "})()";
+        reader = true;
+        readerUrl = url;
+        view.evaluateJavascript(js, value -> {
+            if (!reader || view == null) return;
+            String html = unquoteJson(value);
+            if (html == null || html.isEmpty()) {
+                reader = false;
+                android.widget.Toast.makeText(ctx, R.string.reader_failed,
+                        android.widget.Toast.LENGTH_SHORT).show();
+                return;
+            }
+            view.loadDataWithBaseURL(url,
+                    "<!DOCTYPE html><html><head><meta name=\"viewport\" "
+                    + "content=\"width=device-width,initial-scale=1\"></head><body "
+                    + "style=\"margin:0;background:#fdfdfb\">" + html + "</body></html>",
+                    "text/html", "utf-8", url);
+        });
+    }
+
+    void exitReader() {
+        reader = false;
+        if (readerUrl != null) load(readerUrl);
+        readerUrl = null;
+    }
+
+    /** evaluateJavascript returns a JSON string literal; decode it without a JSON lib. */
+    private static String unquoteJson(String v) {
+        if (v == null || v.length() < 2 || v.charAt(0) != '"') return null;
+        String body = v.substring(1, v.length() - 1);
+        StringBuilder sb = new StringBuilder(body.length());
+        for (int i = 0; i < body.length(); i++) {
+            char c = body.charAt(i);
+            if (c == '\\' && i + 1 < body.length()) {
+                char n = body.charAt(++i);
+                if (n == 'n') sb.append('\n');
+                else if (n == 't') sb.append('\t');
+                else if (n == 'r') sb.append('\r');
+                else if (n == 'u' && i + 4 < body.length()) {
+                    sb.append((char) Integer.parseInt(body.substring(i + 1, i + 5), 16));
+                    i += 4;
+                } else sb.append(n);
+            } else sb.append(c);
+        }
+        return sb.toString();
     }
 
     public void destroy() {

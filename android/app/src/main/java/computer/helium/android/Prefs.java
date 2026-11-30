@@ -46,6 +46,7 @@ public final class Prefs {
     public static boolean doNotTrack(Context ctx) { return bool(ctx, DO_NOT_TRACK, true); }
     public static final String FP_SHIELD = "fp_shield";
     public static final String FP_TIMEZONE = "fp_timezone";
+    public static final String CLEAR_ON_EXIT = "clear_on_exit";
 
     public static boolean desktop(Context ctx) { return bool(ctx, DESKTOP, false); }
 }

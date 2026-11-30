@@ -29,6 +29,10 @@ public final class AdBlocker {
     private static final Set<String> ALLOW = new HashSet<>();
     private static final Map<String, List<String>> PATHS = new HashMap<>();
 
+    // Cosmetic rules: selector -> set of domains it applies to. An empty set
+    // means "every site". Injected as one stylesheet per page.
+    private static final Map<String, java.util.Set<String>> COSMETIC = new HashMap<>();
+
     private static volatile boolean loaded;
 
     private AdBlocker() {
@@ -51,6 +55,7 @@ public final class AdBlocker {
         long t0 = System.currentTimeMillis();
         loadSet(ctx, "filters/hosts.txt", HOSTS);
         loadSet(ctx, "filters/allow.txt", ALLOW);
+        loadCosmetic(ctx);
         loadPaths(ctx, "filters/patterns.txt");
         Log.i(TAG, "filters: " + HOSTS.size() + " hosts, " + ALLOW.size()
                 + " allow, " + PATHS.size() + " path suffixes, "
@@ -171,4 +176,54 @@ public final class AdBlocker {
     public static int patternSize() {
         return PATHS.size();
     }
+
+    private static void loadCosmetic(Context ctx) {
+        try (java.io.BufferedReader r = new java.io.BufferedReader(
+                new java.io.InputStreamReader(ctx.getAssets().open("filters/cosmetic.txt")))) {
+            String line;
+            while ((line = r.readLine()) != null) {
+                line = line.trim();
+                if (line.isEmpty() || line.startsWith("!")) continue;
+                int sep = line.indexOf("##");
+                if (sep < 0) continue;
+                String domain = line.substring(0, sep).trim().toLowerCase();
+                String selector = line.substring(sep + 2).trim();
+                if (selector.isEmpty()) continue;
+                java.util.Set<String> domains = COSMETIC.get(selector);
+                if (domains == null) {
+                    domains = new java.util.HashSet<>();
+                    COSMETIC.put(selector, domains);
+                }
+                if (!domain.isEmpty()) domains.add(domain);
+            }
+        } catch (Exception e) {
+            // A missing cosmetic list is not fatal: network blocking still works.
+        }
+    }
+
+    /** Returns the CSS for a page, or null when there is nothing to hide. */
+    public static String cosmeticCss(Context ctx, String host) {
+        if (!loaded || COSMETIC.isEmpty() || host == null) return null;
+        String h = host.toLowerCase();
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, java.util.Set<String>> e : COSMETIC.entrySet()) {
+            java.util.Set<String> domains = e.getValue();
+            if (domains.isEmpty()) {
+                sb.append(e.getKey()).append(',');
+            } else {
+                for (String d : domains) {
+                    if (h.equals(d) || h.endsWith("." + d)) {
+                        sb.append(e.getKey()).append(',');
+                        break;
+                    }
+                }
+            }
+        }
+        if (sb.length() == 0) return null;
+        sb.setLength(sb.length() - 1);
+        // display:none rather than removing nodes: scripts that expect the
+        // element to exist keep working, and layout does not jump.
+        return sb + "{display:none !important}";
+    }
+
 }

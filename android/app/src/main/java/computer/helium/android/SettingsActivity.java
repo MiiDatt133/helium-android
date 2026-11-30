@@ -40,6 +40,8 @@ public class SettingsActivity extends Activity {
         addSwitch(root, R.string.dnt_title, R.string.dnt_summary, Prefs.DO_NOT_TRACK, true);
         addSwitch(root, R.string.fp_title, R.string.fp_summary, Prefs.FP_SHIELD, true);
         addSwitch(root, R.string.fp_tz_title, R.string.fp_tz_summary, Prefs.FP_TIMEZONE, true);
+        addSwitch(root, R.string.clear_on_exit_title, R.string.clear_on_exit_summary,
+                Prefs.CLEAR_ON_EXIT, false);
 
         TextView seTitle = new TextView(this);
         seTitle.setText(R.string.search_engine_title);

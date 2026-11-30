@@ -493,6 +493,8 @@ public class MainActivity extends Activity implements Tab.Listener {
                 getString(R.string.share),
                 getString(R.string.copy_link),
                 getString(R.string.desktop_site),
+                getString(R.string.reader_mode),
+                getString(R.string.export_bookmarks),
                 getString(R.string.settings),
                 getString(R.string.clear_data),
         };
@@ -509,11 +511,62 @@ public class MainActivity extends Activity implements Tab.Listener {
                         case 7: sharePage(); break;
                         case 8: copyLink(); break;
                         case 9: toggleDesktop(); break;
-                        case 10: startActivity(new Intent(this, SettingsActivity.class)); break;
-                        case 11: confirmClearData(); break;
+                        case 10: toggleReader(); break;
+                        case 11: exportBookmarks(); break;
+                        case 12: startActivity(new Intent(this, SettingsActivity.class)); break;
+                        case 13: confirmClearData(); break;
                     }
                 })
                 .show();
+    }
+
+
+    /**
+     * Reader mode: strip navigation, ads and sidebars with a readability-style
+     * heuristic, then keep only the densest text container.
+     */
+    private void toggleReader() {
+        Tab t = currentTab();
+        if (t == null || t.url().isEmpty()) return;
+        if (t.isReader()) {
+            t.exitReader();
+            return;
+        }
+        t.enterReader();
+    }
+
+    /** Write bookmarks to a Netscape bookmark file so other browsers can import it. */
+    private void exportBookmarks() {
+        java.util.List<Db.Row> rows = Db.get(this).bookmarks();
+        if (rows.isEmpty()) {
+            toast(getString(R.string.no_bookmarks));
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("<!DOCTYPE NETSCAPE-Bookmark-file-1>\n");
+        sb.append("<META HTTP-EQUIV=\"Content-Type\" CONTENT=\"text/html; charset=UTF-8\">\n");
+        sb.append("<TITLE>Bookmarks</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n");
+        for (Db.Row r : rows) {
+            sb.append("    <DT><A HREF=\"").append(esc(r.url)).append("\">")
+              .append(esc(r.title)).append("</A>\n");
+        }
+        sb.append("</DL><p>\n");
+        try {
+            java.io.File dir = getExternalFilesDir(null);
+            if (dir == null) dir = getFilesDir();
+            java.io.File out = new java.io.File(dir, "bookmarks.html");
+            try (java.io.FileWriter w = new java.io.FileWriter(out)) {
+                w.write(sb.toString());
+            }
+            toast(getString(R.string.exported_to, out.getAbsolutePath()));
+        } catch (Exception e) {
+            toast(getString(R.string.page_failed));
+        }
+    }
+
+    private static String esc(String v) {
+        return v.replace("&", "&amp;").replace("<", "&lt;")
+                .replace(">", "&gt;").replace("\"", "&quot;");
     }
 
     private void toggleBookmark() {
@@ -883,6 +936,13 @@ public class MainActivity extends Activity implements Tab.Listener {
 
     @Override
     protected void onDestroy() {
+        if (Prefs.bool(this, Prefs.CLEAR_ON_EXIT, false)) {
+            CookieManager.getInstance().removeAllCookies(null);
+            CookieManager.getInstance().flush();
+            WebStorage.getInstance().deleteAllData();
+            Db.get(this).clearHistory();
+            Prefs.setStr(this, "session", "");
+        }
         for (Tab t : tabs) t.destroy();
         tabs.clear();
         super.onDestroy();
