@@ -8,15 +8,23 @@ public class HeliumApp extends Application {
 
     @Override
     protected void attachBaseContext(android.content.Context base) {
-        // WebView derives the Accept-Language request header AND
-        // navigator.language from the process locale, and it caches that when
-        // the engine starts. onCreate() is already too late - this runs first.
+        // WebView derives the Accept-Language request header from the app's
+        // Resources configuration, NOT from Locale.getDefault(). Setting only
+        // the default locale left the header at the device value (vi-VN), so
+        // the configuration has to be rewritten as well. This runs before
+        // WebView starts, which is the only point where it still takes effect.
         java.util.Locale.setDefault(java.util.Locale.US);
         if (android.os.Build.VERSION.SDK_INT >= 24) {
             android.os.LocaleList.setDefault(
                     android.os.LocaleList.forLanguageTags("en-US"));
         }
-        super.attachBaseContext(base);
+        android.content.res.Configuration cfg =
+                new android.content.res.Configuration(base.getResources().getConfiguration());
+        cfg.setLocale(java.util.Locale.US);
+        if (android.os.Build.VERSION.SDK_INT >= 24) {
+            cfg.setLocales(android.os.LocaleList.forLanguageTags("en-US"));
+        }
+        super.attachBaseContext(base.createConfigurationContext(cfg));
     }
 
     @Override

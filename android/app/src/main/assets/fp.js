@@ -23,8 +23,10 @@
   }
 
   function defInstance(name, value) {
-    // WebView exposes platform/hardwareConcurrency/deviceMemory as own
-    // properties of the navigator instance, so a prototype getter is shadowed.
+    // Chromium binds platform/hardwareConcurrency/deviceMemory as native own
+    // accessors on the navigator instance. defineProperty alone loses to the
+    // native getter, so drop the own property first, then install ours.
+    try { delete navigator[name]; } catch (e) {}
     try {
       Object.defineProperty(navigator, name, {
         get: function () { return value; },
@@ -83,9 +85,12 @@
     defInstance('deviceMemory', 4);
     def(Navigator.prototype, 'webdriver', false);
     def(Navigator.prototype, 'plugins', Object.freeze([]));
-    // navigator.language(s) is deliberately untouched: the Accept-Language
-    // header is produced from the process locale, so changing only the JS side
-    // creates exactly the mismatch trackers look for.
+    // navigator.language is derived from the same process locale as the
+    // Accept-Language header, so pin both to en-US to keep them consistent.
+    def(Navigator.prototype, 'language', 'en-US');
+    defInstance('language', 'en-US');
+    def(Navigator.prototype, 'languages', Object.freeze(['en-US', 'en']));
+    defInstance('languages', Object.freeze(['en-US', 'en']));
   } catch (e) {}
 
   // ---- timezone: report UTC (opt-out via Settings) ----
