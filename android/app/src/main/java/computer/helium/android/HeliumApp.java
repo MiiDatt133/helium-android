@@ -7,6 +7,19 @@ import android.webkit.WebView;
 public class HeliumApp extends Application {
 
     @Override
+    protected void attachBaseContext(android.content.Context base) {
+        // WebView derives the Accept-Language request header AND
+        // navigator.language from the process locale, and it caches that when
+        // the engine starts. onCreate() is already too late - this runs first.
+        java.util.Locale.setDefault(java.util.Locale.US);
+        if (android.os.Build.VERSION.SDK_INT >= 24) {
+            android.os.LocaleList.setDefault(
+                    android.os.LocaleList.forLanguageTags("en-US"));
+        }
+        super.attachBaseContext(base);
+    }
+
+    @Override
     public void onCreate() {
         super.onCreate();
         if (Build.VERSION.SDK_INT >= 28) {

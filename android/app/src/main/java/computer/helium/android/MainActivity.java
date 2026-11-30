@@ -67,18 +67,8 @@ public class MainActivity extends Activity implements Tab.Listener {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        // WebView derives BOTH the Accept-Language request header and
-        // navigator.language from the process default locale. Pinning it here
-        // keeps the two in agreement, which is what matters: overriding only
-        // one side is the mismatch trackers use to spot a faked browser.
-        java.util.Locale.setDefault(java.util.Locale.US);
-        // setDefault(Locale) alone leaves LocaleList populated with the device
-        // languages, so WebView still emits "en-US,en;q=0.9,vi-VN;q=0.8,vi;q=0.7"
-        // - an unusual combination worth 13.45 bits. Collapse the list too.
-        if (android.os.Build.VERSION.SDK_INT >= 24) {
-            android.os.LocaleList.setDefault(
-                    android.os.LocaleList.forLanguageTags("en-US"));
-        }
+        // Locale is pinned in HeliumApp.attachBaseContext(), which runs before
+        // the WebView engine starts and is therefore actually effective.
         super.onCreate(savedInstanceState);
         setContentView(buildUi());
         restoreSession();
@@ -277,6 +267,16 @@ public class MainActivity extends Activity implements Tab.Listener {
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.mipmap.ic_launcher);
         page.addView(logo, new LinearLayout.LayoutParams(dp(72), dp(72)));
+
+        TextView title = new TextView(this);
+        title.setText(R.string.app_name);
+        title.setTextSize(28);
+        title.setTextColor(getColor(R.color.helium_text));
+        title.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tlp.topMargin = dp(12);
+        page.addView(title, tlp);
 
         EditText search = new EditText(this);
         search.setSingleLine(true);

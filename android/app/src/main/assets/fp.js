@@ -22,6 +22,18 @@
     } catch (e) {}
   }
 
+  function defInstance(name, value) {
+    // WebView exposes platform/hardwareConcurrency/deviceMemory as own
+    // properties of the navigator instance, so a prototype getter is shadowed.
+    try {
+      Object.defineProperty(navigator, name, {
+        get: function () { return value; },
+        configurable: true,
+        enumerable: true
+      });
+    } catch (e) {}
+  }
+
   function fnv1a(str) {
     var h = 0x811c9dc5;
     for (var i = 0; i < str.length; i++) {
@@ -49,7 +61,14 @@
   var SEED = fnv1a(HOST + '|' + sessionSalt());
 
   function noise(i) {
-    return ((i * 2654435761) ^ SEED) & 3;
+    // (i * K) & 3 collapses to a constant: i advances by 4 and K is odd, so
+    // every pixel got the same delta and SEED=0 meant "no perturbation at all".
+    var x = (i * 2654435761) >>> 0;
+    x ^= x >>> 13;
+    x = (x * 1274126177) >>> 0;
+    x ^= SEED >>> 0;
+    x ^= x >>> 16;
+    return x & 7;
   }
 
   // ---- navigator: collapse to the most common Android/Chrome values ----
@@ -57,8 +76,11 @@
     // 64-bit Android is the overwhelming majority; this device is 32-bit, and
     // "Linux armv8l" was worth 8.16 bits on its own.
     def(Navigator.prototype, 'platform', 'Linux aarch64');
+    defInstance('platform', 'Linux aarch64');
     def(Navigator.prototype, 'hardwareConcurrency', 4);
+    defInstance('hardwareConcurrency', 4);
     def(Navigator.prototype, 'deviceMemory', 4);
+    defInstance('deviceMemory', 4);
     def(Navigator.prototype, 'webdriver', false);
     def(Navigator.prototype, 'plugins', Object.freeze([]));
     // navigator.language(s) is deliberately untouched: the Accept-Language
@@ -136,8 +158,8 @@
 
   // ---- WebGL ----
   try {
-    var VENDOR = 'Qualcomm';
-    var RENDERER = 'Adreno (TM) 640';
+    var VENDOR = null;   // null = keep the device's real GPU string
+    var RENDERER = null;
     var UNMASKED_VENDOR = 37445;
     var UNMASKED_RENDERER = 37446;
 
@@ -146,8 +168,9 @@
 
       var origGetParameter = protoObj.getParameter;
       protoObj.getParameter = function (p) {
-        if (p === UNMASKED_VENDOR || p === 0x9245) return VENDOR;
-        if (p === UNMASKED_RENDERER || p === 0x9246) return RENDERER;
+        // VENDOR/RENDERER are null when the user keeps the real GPU string.
+        if (VENDOR !== null && (p === UNMASKED_VENDOR || p === 0x9245)) return VENDOR;
+        if (RENDERER !== null && (p === UNMASKED_RENDERER || p === 0x9246)) return RENDERER;
         return origGetParameter.call(this, p);
       };
 
