@@ -182,7 +182,12 @@ public class Tab {
             return;
         }
         url = u;
-        view.loadUrl(UrlUtils.upgrade(u, Prefs.httpsOnly(ctx)));
+        // WebView builds Accept-Language from the system LocaleList and offers no
+        // API to override it, so the header is pinned here for the top-level
+        // navigation. The app's Resources locale (en-US) does not reach it.
+        java.util.Map<String, String> headers = new java.util.HashMap<>();
+        headers.put("Accept-Language", "en-US,en;q=0.9");
+        view.loadUrl(UrlUtils.upgrade(u, Prefs.httpsOnly(ctx)), headers);
         if (listener != null) listener.onUrl(this, url);
     }
 
