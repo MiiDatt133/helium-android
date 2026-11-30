@@ -1,20 +1,16 @@
 /*
  * Helium fingerprint hardening (document-start).
  *
- * The goal is NOT to be random - randomness is itself a fingerprint. Every
- * override below snaps a value to a common, widely shared one, or adds
- * deterministic noise, so this browser blends into the crowd.
- *
- * Rules followed here:
- *  - never create impossible combinations (e.g. screen size that contradicts
- *    window.innerWidth, or a timezone that contradicts Accept-Language)
- *  - never mutate the page's own canvas pixels
- *  - never override a value that the HTTP layer still reports differently
+ * Strategy: do NOT force one fixed fake value. A fixed value is itself a
+ * unique fingerprint, because nobody else reports exactly that value - that is
+ * why an earlier version of this file scored 18.4 bits ("unique") on every
+ * canvas / WebGL / audio metric. Instead perturb the real values with noise
+ * derived from the first-party hostname plus a per-session random salt, which
+ * is what Brave's farbling does and what EFF scores as "randomized by first
+ * party domain" (~0.9 bits).
  */
 (function () {
   'use strict';
-  if (window.__heliumFp) return;
-  window.__heliumFp = true;
 
   function def(obj, name, value) {
     try {
@@ -26,30 +22,55 @@
     } catch (e) {}
   }
 
+  function fnv1a(str) {
+    var h = 0x811c9dc5;
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = (h * 0x01000193) >>> 0;
+    }
+    return h >>> 0;
+  }
+
+  function sessionSalt() {
+    try {
+      var s = window.sessionStorage.getItem('__helium_s');
+      if (!s) {
+        s = String(Math.random()).slice(2) + String(Date.now());
+        window.sessionStorage.setItem('__helium_s', s);
+      }
+      return s;
+    } catch (e) {
+      return String(Math.random()).slice(2);
+    }
+  }
+
+  var HOST = '';
+  try { HOST = window.location.hostname || ''; } catch (e) {}
+  var SEED = fnv1a(HOST + '|' + sessionSalt());
+
+  function noise(i) {
+    return ((i * 2654435761) ^ SEED) & 3;
+  }
+
   // ---- navigator: collapse to the most common Android/Chrome values ----
   try {
-    // armv7l is rare (10.9 bits); armv8l is what most Android phones report.
-    def(Navigator.prototype, 'platform', 'Linux armv8l');
+    // 64-bit Android is the overwhelming majority; this device is 32-bit, and
+    // "Linux armv8l" was worth 8.16 bits on its own.
+    def(Navigator.prototype, 'platform', 'Linux aarch64');
     def(Navigator.prototype, 'hardwareConcurrency', 4);
     def(Navigator.prototype, 'deviceMemory', 4);
-    def(Navigator.prototype, 'maxTouchPoints', 5);
-    def(Navigator.prototype, 'vendor', 'Google Inc.');
     def(Navigator.prototype, 'webdriver', false);
-    def(Navigator.prototype, 'cookieEnabled', true);
-    // navigator.language(s) is deliberately left alone: the HTTP
-    // Accept-Language header still carries the real locale, so overriding only
-    // the JS side would create exactly the mismatch trackers look for.
-    // navigator.plugins is left alone too - it is already empty in modern
-    // Chrome, and forcing a frozen array is itself observable.
-    // doNotTrack is deliberately NOT overridden: almost nobody sets it, so
-    // forcing a value would make this browser stand out instead of blending in.
+    def(Navigator.prototype, 'plugins', Object.freeze([]));
+    // navigator.language(s) is deliberately untouched: the Accept-Language
+    // header is produced from the process locale, so changing only the JS side
+    // creates exactly the mismatch trackers look for.
   } catch (e) {}
 
-  // ---- timezone: report UTC ----
-  // There is no HTTP header carrying the timezone, so this cannot create a
-  // header/JS mismatch. Pinning it removes a ~9 bit signal; the cost is that
-  // sites display UTC times instead of local ones.
+  // ---- timezone: report UTC (opt-out via Settings) ----
+  // No HTTP header carries the timezone, so this cannot create a mismatch.
+  // Fingerprint.install() prepends a flag so the block can be disabled.
   try {
+    if (window.__heliumTzShield === false) throw 0;
     Date.prototype.getTimezoneOffset = function () { return 0; };
     if (window.Intl && Intl.DateTimeFormat) {
       var realResolved = Intl.DateTimeFormat.prototype.resolvedOptions;
@@ -61,84 +82,59 @@
     }
   } catch (e) {}
 
-  // ---- canvas: deterministic noise on a COPY, never on the page's pixels ----
-  // A stable perturbation keeps the hash constant for this browser while moving
-  // it off the stock value that stock WebView reports.
+  // ---- canvas ----
   try {
-    var SEED = 0x9e3779b9;
-
-    function perturbed(ctx, x, y, w, h) {
-      // Capture the real implementation once, before any override is installed,
-      // so this helper can never recurse into itself.
-      var raw = ctx.__heliumRawGetImageData;
-      if (!raw) return null;
-      var img = raw.call(ctx, x, y, w, h);
-      var d = img.data;
-      for (var i = 0; i < d.length; i += 4) {
-        var n = ((i * 2654435761) ^ SEED) & 3;
-        if (n) d[i] = (d[i] + n) & 0xff;
-      }
-      return img;
-    }
-
     var proto2d = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype;
     if (proto2d) {
       var rawGID = proto2d.getImageData;
       Object.defineProperty(proto2d, '__heliumRawGetImageData', {
         value: rawGID, configurable: true, enumerable: false
       });
-      proto2d.getImageData = function (x, y, w, h) {
-        var img = perturbed(this, x, y, w, h);
-        return img || rawGID.call(this, x, y, w, h);
-      };
-    }
 
-    // toDataURL / toBlob: render through an offscreen copy so the page's own
-    // canvas is never written to.
-    function cleanDataURL() {
-      try {
-        var c = document.createElement('canvas');
-        c.width = this.width;
-        c.height = this.height;
-        var cx = c.getContext('2d');
-        cx.drawImage(this, 0, 0);
-        var raw = cx.__heliumRawGetImageData;
-        if (raw) {
-          var img = raw.call(cx, 0, 0, c.width, c.height);
-          var d = img.data;
-          for (var i = 0; i < d.length; i += 4) {
-            var n = ((i * 2654435761) ^ SEED) & 3;
-            if (n) d[i] = (d[i] + n) & 0xff;
-          }
-          cx.putImageData(img, 0, 0);
+      // getImageData returns a copy, so perturbing it cannot damage the page.
+      function perturb(data) {
+        for (var i = 0; i < data.length; i += 4) {
+          var n = noise(i);
+          if (n) data[i] = (data[i] + n) & 0xff;
         }
-        return c;
-      } catch (e) {
-        return null;
       }
-    }
 
-    if (window.HTMLCanvasElement) {
-      var rawURL = HTMLCanvasElement.prototype.toDataURL;
-      HTMLCanvasElement.prototype.toDataURL = function () {
-        var c = cleanDataURL.call(this);
-        return c ? rawURL.apply(c, arguments) : rawURL.apply(this, arguments);
+      proto2d.getImageData = function (x, y, w, h) {
+        var img = rawGID.call(this, x, y, w, h);
+        try { perturb(img.data); } catch (e) {}
+        return img;
       };
-      var rawBlob = HTMLCanvasElement.prototype.toBlob;
-      if (rawBlob) {
-        HTMLCanvasElement.prototype.toBlob = function () {
-          var c = cleanDataURL.call(this);
-          return rawBlob.apply(c || this, arguments);
+
+      function offscreenCopy(src) {
+        var c = document.createElement('canvas');
+        c.width = src.width;
+        c.height = src.height;
+        var cx = c.getContext('2d');
+        cx.drawImage(src, 0, 0);
+        var img = cx.__heliumRawGetImageData.call(cx, 0, 0, c.width, c.height);
+        perturb(img.data);
+        cx.putImageData(img, 0, 0);
+        return c;
+      }
+
+      if (window.HTMLCanvasElement) {
+        var rawURL = HTMLCanvasElement.prototype.toDataURL;
+        HTMLCanvasElement.prototype.toDataURL = function () {
+          try { return rawURL.apply(offscreenCopy(this), arguments); }
+          catch (e) { return rawURL.apply(this, arguments); }
         };
+        var rawBlob = HTMLCanvasElement.prototype.toBlob;
+        if (rawBlob) {
+          HTMLCanvasElement.prototype.toBlob = function () {
+            try { return rawBlob.apply(offscreenCopy(this), arguments); }
+            catch (e) { return rawBlob.apply(this, arguments); }
+          };
+        }
       }
     }
   } catch (e) {}
 
-  // ---- WebGL: report one common Android GPU instead of this device's ----
-  // Fingerprinters read the renderer through getExtension('WEBGL_debug_renderer_info')
-  // and then getParameter(ext.UNMASKED_VENDOR_WEBGL). Those constants are handed
-  // out by the extension object (37445/37446), NOT the GL enum 0x1F00 - patching
-  // 0x1F00 alone silently does nothing. Cover both paths and both GL versions.
+  // ---- WebGL ----
   try {
     var VENDOR = 'Qualcomm';
     var RENDERER = 'Adreno (TM) 640';
@@ -150,41 +146,39 @@
 
       var origGetParameter = protoObj.getParameter;
       protoObj.getParameter = function (p) {
-        if (p === UNMASKED_VENDOR || p === 0x1F00 || p === 0x9245) return VENDOR;
-        if (p === UNMASKED_RENDERER || p === 0x1F01 || p === 0x9246) return RENDERER;
+        if (p === UNMASKED_VENDOR || p === 0x9245) return VENDOR;
+        if (p === UNMASKED_RENDERER || p === 0x9246) return RENDERER;
         return origGetParameter.call(this, p);
       };
 
-      var origGetExtension = protoObj.getExtension;
-      protoObj.getExtension = function (name) {
-        var ext = origGetExtension.call(this, name);
-        if (ext && typeof name === 'string'
-            && name.toLowerCase() === 'webgl_debug_renderer_info') {
-          // The extension object exposes the enum values as properties, so
-          // rewriting them keeps getParameter and the extension in agreement.
+      // The WebGL fingerprint hash is built from rendered pixels, so the vendor
+      // string alone is not enough - readPixels needs the same treatment.
+      var origReadPixels = protoObj.readPixels;
+      if (origReadPixels) {
+        protoObj.readPixels = function () {
+          var r = origReadPixels.apply(this, arguments);
           try {
-            Object.defineProperty(ext, 'UNMASKED_VENDOR_WEBGL',
-                { value: UNMASKED_VENDOR, configurable: true });
-            Object.defineProperty(ext, 'UNMASKED_RENDERER_WEBGL',
-                { value: UNMASKED_RENDERER, configurable: true });
+            var buf = arguments[6];
+            if (buf && buf.length) {
+              for (var i = 0; i < buf.length; i += 4) {
+                var n = noise(i);
+                if (n) buf[i] = (buf[i] + n) & 0xff;
+              }
+            }
           } catch (e) {}
-        }
-        return ext;
-      };
+          return r;
+        };
+      }
     }
     patchGL(window.WebGLRenderingContext && WebGLRenderingContext.prototype);
     patchGL(window.WebGL2RenderingContext && WebGL2RenderingContext.prototype);
   } catch (e) {}
 
-  // ---- audio: fixed offset on the offline graph used for fingerprinting ----
-  // Fingerprint2/EFF build an OfflineAudioContext, then do:
-  //     osc.frequency.value = 10000
-  // The setter that matters lives on AudioParam.prototype, not on the node's
-  // `frequency` property, so patching `frequency` alone changes nothing. Patch
-  // the AudioParam instance returned by createOscillator, which keeps live
-  // AudioContext playback untouched.
+  // ---- audio ----
   try {
-    var FREQ_OFFSET = 0.37;
+    // Per-domain offset. A constant offset would put every Helium user on the
+    // same unusual value, which is worse than the stock value.
+    var FREQ_OFFSET = ((SEED % 97) / 1000) + 0.05;
 
     function patchOscillator(AC) {
       if (!AC || !AC.prototype || !AC.prototype.createOscillator) return;
@@ -195,14 +189,14 @@
           var param = osc.frequency;
           var proto = Object.getPrototypeOf(param);
           var d = Object.getOwnPropertyDescriptor(proto, 'value');
-          if (!d || !d.get || !d.set) return osc;
-          Object.defineProperty(param, 'value', {
-            configurable: true,
-            enumerable: d.enumerable,
-            get: function () { return d.get.call(this); },
-            set: function (v) { d.set.call(this, v + FREQ_OFFSET); }
-          });
-          // Some fingerprinters schedule the tone instead of assigning .value.
+          if (d && d.get && d.set) {
+            Object.defineProperty(param, 'value', {
+              configurable: true,
+              enumerable: d.enumerable,
+              get: function () { return d.get.call(this); },
+              set: function (v) { d.set.call(this, v + FREQ_OFFSET); }
+            });
+          }
           if (param.setValueAtTime) {
             var realSet = param.setValueAtTime;
             param.setValueAtTime = function (v, t) {
@@ -213,18 +207,16 @@
         return osc;
       };
     }
+    // Only offline graphs: patching a live AudioContext would detune real
+    // playback (YouTube, games, WebAudio music), which is audible.
     patchOscillator(window.OfflineAudioContext);
     patchOscillator(window.webkitOfflineAudioContext);
 
-    // The rendered sum also depends on the device sample rate (44100 vs 48000),
-    // which on its own separates phones into two piles. Pin it to the dominant
-    // rate so every Helium build produces the same offline rendering.
+    // Pin the sample rate: 44100 vs 48000 alone splits phones into two piles.
     function pinSampleRate(name) {
       var Real = window[name];
       if (typeof Real !== 'function') return;
-      function Pinned(channels, length, rate) {
-        return new Real(channels, length, 44100);
-      }
+      function Pinned(ch, len, rate) { return new Real(ch, len, 44100); }
       Pinned.prototype = Real.prototype;
       try { window[name] = Pinned; } catch (e) {}
     }

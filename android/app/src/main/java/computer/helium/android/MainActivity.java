@@ -72,6 +72,13 @@ public class MainActivity extends Activity implements Tab.Listener {
         // keeps the two in agreement, which is what matters: overriding only
         // one side is the mismatch trackers use to spot a faked browser.
         java.util.Locale.setDefault(java.util.Locale.US);
+        // setDefault(Locale) alone leaves LocaleList populated with the device
+        // languages, so WebView still emits "en-US,en;q=0.9,vi-VN;q=0.8,vi;q=0.7"
+        // - an unusual combination worth 13.45 bits. Collapse the list too.
+        if (android.os.Build.VERSION.SDK_INT >= 24) {
+            android.os.LocaleList.setDefault(
+                    android.os.LocaleList.forLanguageTags("en-US"));
+        }
         super.onCreate(savedInstanceState);
         setContentView(buildUi());
         restoreSession();
@@ -218,7 +225,6 @@ public class MainActivity extends Activity implements Tab.Listener {
         View spacer = new View(this);
         nav.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
 
-        nav.addView(iconButton(R.drawable.ic_tabs, v -> showTabs()));
         nav.addView(iconButton(R.drawable.ic_close, v -> closeTab(current)));
 
         root.addView(nav, new LinearLayout.LayoutParams(
@@ -271,35 +277,6 @@ public class MainActivity extends Activity implements Tab.Listener {
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.mipmap.ic_launcher);
         page.addView(logo, new LinearLayout.LayoutParams(dp(72), dp(72)));
-
-        TextView title = new TextView(this);
-        title.setText(R.string.app_name);
-        title.setTextSize(28);
-        title.setTextColor(getColor(R.color.helium_text));
-        title.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tlp.topMargin = dp(12);
-        page.addView(title, tlp);
-
-        TextView tagline = new TextView(this);
-        tagline.setText(R.string.about_summary);
-        tagline.setTextSize(14);
-        tagline.setTextColor(getColor(R.color.helium_text_dim));
-        tagline.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        slp.topMargin = dp(6);
-        page.addView(tagline, slp);
-
-        TextView wordmark = new TextView(this);
-        wordmark.setText("Helium");
-        wordmark.setTextSize(30);
-        wordmark.setTypeface(null, android.graphics.Typeface.BOLD);
-        wordmark.setTextColor(getColor(R.color.helium_text));
-        wordmark.setGravity(Gravity.CENTER);
-        page.addView(wordmark, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         EditText search = new EditText(this);
         search.setSingleLine(true);

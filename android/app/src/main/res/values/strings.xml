@@ -65,4 +65,6 @@
     <string name="no_downloads">No downloads yet</string>
     <string name="fp_title">Fingerprint protection</string>
     <string name="fp_summary">Perturb canvas, WebGL and audio fingerprints, and hide hardware details so the browser blends in with others.</string>
+    <string name="fp_tz_title">Report UTC timezone</string>
+    <string name="fp_tz_summary">Hides your real timezone from sites. Times on pages will be shown in UTC.</string>
 </resources>

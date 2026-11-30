@@ -52,9 +52,12 @@ final class Fingerprint {
         if (!supported()) return;
         String js = script(ctx);
         if (js.isEmpty()) return;
+        // fp.js checks this flag to honour the Settings toggles.
+        String prefix = "window.__heliumTzShield="
+                + Prefs.bool(ctx, Prefs.FP_TIMEZONE, true) + ";\n";
         try {
             WebViewCompat.addDocumentStartJavaScript(
-                    view, js, Collections.singleton("*"));
+                    view, prefix + js, Collections.singleton("*"));
         } catch (Exception ignored) {
         }
     }

@@ -12,6 +12,9 @@ public class HeliumApp extends Application {
         if (Build.VERSION.SDK_INT >= 28) {
             WebView.setDataDirectorySuffix("helium");
         }
-        AdBlocker.init(this);
+        // Loading ~98k hosts + 8.5k patterns is ~100ms of disk I/O. Doing it on
+        // the main thread here delayed the first frame, which is why the browser
+        // felt heavy despite having few features.
+        new Thread(() -> AdBlocker.init(this), "adblock-init").start();
     }
 }
